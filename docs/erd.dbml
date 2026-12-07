@@ -1,0 +1,138 @@
+// Short Link & Analytics Platform — ERD (dbdiagram.io)
+// Nguồn sự thật: docs/ERD.md. CHECK constraints ghi trong note (DBML không biểu diễn được).
+
+Project short_link {
+  database_type: 'PostgreSQL'
+}
+
+Enum user_role { USER ADMIN }
+Enum oauth_provider { GOOGLE }
+Enum device_type { DESKTOP MOBILE TABLET OTHER }
+Enum ingest_path { QUEUE FALLBACK }
+Enum session_revoke_reason { LOGOUT USER_REVOKED REVOKE_ALL PASSWORD_CHANGED TOKEN_REUSE ACCOUNT_SUSPENDED ACCOUNT_CLAIMED ACCOUNT_DELETED }
+Enum audit_target_type { USER LINK SESSION }
+
+Table users {
+  id uuid [pk]
+  email varchar(254) [not null, unique, note: 'CHECK email = lower(email)']
+  password_hash text [null, note: 'Argon2id; NULL = chỉ đăng nhập Google']
+  display_name varchar(100) [not null]
+  role user_role [not null, default: 'USER']
+  email_verified_at timestamptz [null]
+  password_changed_at timestamptz [null]
+  suspended_at timestamptz [null]
+  deleted_at timestamptz [null, note: 'đang chờ purge bất đồng bộ']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+}
+
+Table oauth_accounts {
+  id uuid [pk]
+  user_id uuid [not null]
+  provider oauth_provider [not null]
+  provider_account_id varchar(255) [not null]
+  email varchar(254) [not null, note: 'ảnh chụp email phía provider']
+  created_at timestamptz [not null, default: `now()`]
+  indexes {
+    (provider, provider_account_id) [unique]
+    (user_id, provider) [unique]
+  }
+}
+Ref: oauth_accounts.user_id > users.id [delete: cascade]
+
+Table sessions {
+  id uuid [pk]
+  user_id uuid [not null]
+  browser varchar(32) [not null]
+  os varchar(32) [not null]
+  device_type device_type [not null]
+  authenticated_at timestamptz [not null, note: 'lần xác thực đầy đủ gần nhất; refresh không cập nhật']
+  last_used_at timestamptz [not null]
+  expires_at timestamptz [not null, note: 'tuổi tối đa tuyệt đối']
+  revoked_at timestamptz [null]
+  revoked_reason session_revoke_reason [null, note: 'CHECK đi kèm revoked_at']
+  created_at timestamptz [not null, default: `now()`]
+  indexes { (user_id, revoked_at) }
+}
+Ref: sessions.user_id > users.id [delete: cascade]
+
+Table refresh_tokens {
+  id uuid [pk]
+  session_id uuid [not null]
+  token_hash bytea [not null, unique, note: 'SHA-256, CHECK octet_length = 32']
+  used_at timestamptz [null]
+  expires_at timestamptz [not null, note: 'hết hạn khi không hoạt động']
+  created_at timestamptz [not null, default: `now()`]
+  indexes { session_id }
+}
+Ref: refresh_tokens.session_id > sessions.id [delete: cascade]
+
+Table slugs {
+  slug varchar(50) [pk, note: "CHECK slug ~ '^[a-z0-9][a-z0-9-]{2,49}$'; không bao giờ xóa"]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table links {
+  id uuid [pk]
+  user_id uuid [not null]
+  slug varchar(50) [not null, unique]
+  destination_url text [not null, note: 'CHECK char_length <= 2048']
+  title varchar(255) [null]
+  is_active boolean [not null, default: true]
+  expires_at timestamptz [null]
+  password_hash text [null]
+  password_version int [not null, default: 0, note: 'CHECK >= 0']
+  version int [not null, default: 1, note: 'CHECK >= 1']
+  click_count int [not null, default: 0, note: 'CHECK >= 0; tổng trọn đời']
+  blocked_at timestamptz [null]
+  blocked_reason varchar(500) [null, note: 'CHECK đi kèm blocked_at']
+  deleted_at timestamptz [null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null]
+  indexes {
+    (id, user_id) [unique, note: 'đích FK ghép từ click_events']
+    (user_id, created_at)
+  }
+}
+Ref: links.user_id > users.id [delete: cascade]
+Ref: links.slug - slugs.slug [delete: restrict]
+
+Table click_events {
+  id uuid [pk, note: 'UUID v7 = eventId']
+  link_id uuid [not null]
+  user_id uuid [not null]
+  occurred_at timestamptz [not null]
+  is_bot boolean [not null]
+  visitor_hash bytea [not null, note: 'CHECK octet_length = 16']
+  country_code char(2) [null, note: 'NULL = Unknown']
+  city varchar(100) [null, note: 'NULL = Unknown']
+  browser varchar(32) [not null]
+  os varchar(32) [not null]
+  device_type device_type [not null]
+  referrer_domain varchar(253) [null, note: "NULL = Direct; '(unknown)' = không parse được"]
+  utm_source varchar(100) [null]
+  utm_medium varchar(100) [null]
+  utm_campaign varchar(100) [null]
+  ingest_path ingest_path [not null, default: 'QUEUE']
+  indexes {
+    (link_id, occurred_at)
+    (user_id, occurred_at)
+    occurred_at [type: brin]
+  }
+}
+Ref: click_events.(link_id, user_id) > links.(id, user_id) [delete: cascade]
+
+Table audit_logs {
+  id uuid [pk]
+  actor_user_id uuid [null]
+  action varchar(64) [not null]
+  target_type audit_target_type [null]
+  target_id uuid [null, note: 'không FK; CHECK đi kèm target_type']
+  metadata jsonb [not null, default: '{}']
+  created_at timestamptz [not null, default: `now()`]
+  indexes {
+    (actor_user_id, created_at)
+    created_at [type: brin]
+  }
+}
+Ref: audit_logs.actor_user_id > users.id [delete: set null]
