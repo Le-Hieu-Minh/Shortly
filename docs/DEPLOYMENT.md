@@ -4,51 +4,51 @@
 
 ## 1. Local development
 
-Yêu cầu: Node ≥ 22, npm 10, Docker Desktop.
+Yêu cầu: Node ≥ 22.13, npm 10, Docker Desktop.
 
 ```bash
 docker compose up -d          # postgres :5432, postgres-test :5433, redis :6379
 npm install                   # mọi workspace
-cp .env.example backend/.env  # (khi .env.example được tạo ở Phase 3) rồi điền giá trị local
+cp .env.example backend/.env  # rồi điền 5 secret (lệnh sinh có trong file)
 npm run db:migrate -w backend
 npm run dev -w backend        # API :5000
 npm run dev:worker -w backend # analytics worker
 ```
 
-Frontend (sau khi khởi tạo ở Phase 3): `npm run dev -w frontend` → `:5173`, Vite proxy `/api` sang `:5000`.
+Frontend: `npm run dev -w frontend` → `:5173`, Vite proxy `/api` sang `:5000`.
 
-## 2. Biến môi trường (dự kiến)
+## 2. Biến môi trường
 
 Mọi biến được validate bằng Zod khi khởi động; thiếu biến bắt buộc → app dừng với thông báo rõ ràng (không in giá trị). Bảng này phải khớp `.env.example`.
 
-| Biến | Bắt buộc | Mặc định | Mô tả |
-|---|---|---|---|
-| `NODE_ENV` | ✓ | `development` | `development` \| `test` \| `production` |
-| `PORT` | | `5000` | Cổng API |
-| `LOG_LEVEL` | | `info` | Mức log pino |
-| `DATABASE_URL` | ✓ | | PostgreSQL connection string |
-| `REDIS_URL` | ✓ | | Redis connection string |
-| `JWT_ACCESS_SECRET` | ✓ | | ≥ 32 ký tự |
-| `STEP_UP_TOKEN_SECRET` | ✓ | | ≥ 32 ký tự, khác `JWT_ACCESS_SECRET` |
-| `LINK_ACCESS_SECRET` | ✓ | | HMAC cookie password gate |
-| `COOKIE_SIGNING_SECRET` | ✓ | | HMAC cookie `oauth_tx` |
-| `VISITOR_HASH_SECRET` | ✓ | | Khóa gốc của visitor hash theo ngày |
-| `ACCESS_TOKEN_TTL_MINUTES` | | `15` | |
-| `REFRESH_TOKEN_TTL_DAYS` | | `30` | Hết hạn khi không hoạt động |
-| `SESSION_MAX_AGE_DAYS` | | `90` | Tuổi tối đa tuyệt đối của phiên |
-| `REFRESH_REUSE_GRACE_SECONDS` | | `10` | |
-| `GOOGLE_CLIENT_ID` | ✓ (khi bật Google) | | |
-| `GOOGLE_CLIENT_SECRET` | ✓ (khi bật Google) | | |
-| `GOOGLE_CALLBACK_URL` | ✓ (khi bật Google) | | `https://app.<domain>/api/v1/auth/google/callback` |
-| `FRONTEND_URL` | ✓ | | Origin của app, dùng cho CORS/Origin check |
-| `SHORT_BASE_URL` | ✓ | | Ví dụ `https://s.example.com`; dùng tạo `shortUrl` và QR |
-| `TRUST_PROXY_HOPS` | | `0` | Số proxy tin cậy (Nginx/Cloudflare) |
-| `GEOIP_DATABASE_PATH` | | | File `.mmdb`; trống → vị trí `NULL` |
-| `CLICK_RETENTION_DAYS` | | `395` | |
-| `BLOCKED_DESTINATION_DOMAINS` | | | Danh sách domain, phân cách bằng dấu phẩy |
-| `LINK_CREATE_LIMIT_PER_HOUR` | | `60` | |
-| `REDIRECT_RATE_LIMIT_PER_MINUTE` | | `3000` | |
-| `METRICS_TOKEN` | | | Bắt buộc token cho `/metrics` nếu đặt |
+| Biến                             | Bắt buộc           | Mặc định      | Mô tả                                                    |
+| -------------------------------- | ------------------ | ------------- | -------------------------------------------------------- |
+| `NODE_ENV`                       | ✓                  | `development` | `development` \| `test` \| `production`                  |
+| `PORT`                           |                    | `5000`        | Cổng API                                                 |
+| `LOG_LEVEL`                      |                    | `info`        | Mức log pino                                             |
+| `DATABASE_URL`                   | ✓                  |               | PostgreSQL connection string                             |
+| `REDIS_URL`                      | ✓                  |               | Redis connection string                                  |
+| `JWT_ACCESS_SECRET`              | ✓                  |               | ≥ 32 ký tự                                               |
+| `STEP_UP_TOKEN_SECRET`           | ✓                  |               | ≥ 32 ký tự, khác `JWT_ACCESS_SECRET`                     |
+| `LINK_ACCESS_SECRET`             | ✓                  |               | HMAC cookie password gate                                |
+| `COOKIE_SIGNING_SECRET`          | ✓                  |               | HMAC cookie `oauth_tx`                                   |
+| `VISITOR_HASH_SECRET`            | ✓                  |               | Khóa gốc của visitor hash theo ngày                      |
+| `ACCESS_TOKEN_TTL_MINUTES`       |                    | `15`          |                                                          |
+| `REFRESH_TOKEN_TTL_DAYS`         |                    | `30`          | Hết hạn khi không hoạt động                              |
+| `SESSION_MAX_AGE_DAYS`           |                    | `90`          | Tuổi tối đa tuyệt đối của phiên                          |
+| `REFRESH_REUSE_GRACE_SECONDS`    |                    | `10`          |                                                          |
+| `GOOGLE_CLIENT_ID`               | ✓ (khi bật Google) |               |                                                          |
+| `GOOGLE_CLIENT_SECRET`           | ✓ (khi bật Google) |               |                                                          |
+| `GOOGLE_CALLBACK_URL`            | ✓ (khi bật Google) |               | `https://app.<domain>/api/v1/auth/google/callback`       |
+| `FRONTEND_URL`                   | ✓                  |               | Origin của app, dùng cho CORS/Origin check               |
+| `SHORT_BASE_URL`                 | ✓                  |               | Ví dụ `https://s.example.com`; dùng tạo `shortUrl` và QR |
+| `TRUST_PROXY_HOPS`               |                    | `0`           | Số proxy tin cậy (Nginx/Cloudflare)                      |
+| `GEOIP_DATABASE_PATH`            |                    |               | File `.mmdb`; trống → vị trí `NULL`                      |
+| `CLICK_RETENTION_DAYS`           |                    | `395`         |                                                          |
+| `BLOCKED_DESTINATION_DOMAINS`    |                    |               | Danh sách domain, phân cách bằng dấu phẩy                |
+| `LINK_CREATE_LIMIT_PER_HOUR`     |                    | `60`          |                                                          |
+| `REDIRECT_RATE_LIMIT_PER_MINUTE` |                    | `3000`        |                                                          |
+| `METRICS_TOKEN`                  |                    |               | Bắt buộc token cho `/metrics` nếu đặt                    |
 
 Khác Master Prompt ban đầu: bỏ `JWT_REFRESH_SECRET` (refresh token là chuỗi ngẫu nhiên, ADR-004); `ACCESS_TOKEN_EXPIRES_IN`/`REFRESH_TOKEN_EXPIRES_IN` thành biến TTL có đơn vị rõ ràng; `SHORT_DOMAIN`/`API_URL` gộp thành `SHORT_BASE_URL` (API cùng origin với app, ADR-024); bỏ `COOKIE_DOMAIN` (cookie host-only).
 
@@ -103,6 +103,6 @@ VPS (IP, SSH user), domain app + short domain, tài khoản Cloudflare, Google O
 
 ## 9. Nhật ký triển khai
 
-| Ngày | Phiên bản | Môi trường | Kết quả verify | Ghi chú |
-|---|---|---|---|---|
-| — | — | — | — | Chưa triển khai |
+| Ngày | Phiên bản | Môi trường | Kết quả verify | Ghi chú         |
+| ---- | --------- | ---------- | -------------- | --------------- |
+| —    | —         | —          | —              | Chưa triển khai |

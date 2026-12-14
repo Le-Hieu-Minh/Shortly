@@ -24,4 +24,5 @@
 ## Ngôn ngữ
 - Trao đổi, tài liệu, báo cáo: tiếng Việt.
 - Code, tên biến/hàm/class, cột DB, endpoint, commit message: tiếng Anh.
+- Comment trong code (kể cả JSDoc, `///` trong `schema.prisma`, comment trong `.env.example`): tiếng Việt. Riêng file migration đã apply thì giữ nguyên, vì sửa file làm lệch checksum.
 - Khi triển khai feature, giải thích cho người dùng: vấn đề giải quyết, business flow, module/DB/API liên quan, logic chính, trường hợp lỗi, bảo mật, cách kiểm thử, trade-off.

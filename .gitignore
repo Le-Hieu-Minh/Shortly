@@ -10,3 +10,5 @@ coverage/
 .idea/
 *.mmdb
 backend/data/
+backend/src/generated/
+frontend/node_modules/.tmp/

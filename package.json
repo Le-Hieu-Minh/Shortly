@@ -1,8 +1,13 @@
 {
   "name": "short-link-platform",
   "private": true,
-  "workspaces": ["backend", "frontend"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -10,5 +15,11 @@
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write ."
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "prettier": "^3.10.2",
+    "jsdom": "^29.1.1"
+  },
+  "overrides": {
+    "jsdom": "^29.1.1"
+  }
 }

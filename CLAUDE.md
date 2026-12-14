@@ -20,14 +20,15 @@ Kiến trúc: Modular Monolith, 2 process (API + analytics worker). Xem `docs/AR
 
 ## Cấu trúc repository
 
-Hiện có (kiểm tra 2026-12-03):
+Hiện có (kiểm tra 2026-12-07):
 ```
 .claude/rules/      quy tắc (general/ luôn tải; backend/, frontend/, database/, domain/, quality/ tải theo paths)
 .claude/skills/     8 skill (xem bảng dưới)
 docs/               đặc tả sản phẩm & hệ thống
-backend/            package.json (chưa có src/)
-frontend/           rỗng (chưa khởi tạo)
+backend/            prisma/ (schema + migrations), src/ (config, common, infrastructure, modules/health, docs, app/server/worker), tests/
+frontend/           Vite React TS: src/ (app, features/home, lib), tests/
 docker-compose.yml  postgres :5432, postgres-test :5433, redis :6379
+.env.example        mẫu biến môi trường (copy sang backend/.env)
 PROJECT_STATUS.md   tiến độ thật
 ```
 Cấu trúc dự kiến của `backend/src` và `frontend/src`: `docs/ARCHITECTURE.md` §2 và `.claude/rules/frontend/frontend-architecture.md`. Không tạo file theo cấu trúc dự kiến khi task không yêu cầu.
@@ -38,10 +39,11 @@ Cấu trúc dự kiến của `backend/src` và `frontend/src`: `docs/ARCHITECTU
 | ---------------------------------------------------------- | ---------------------------------------------- |
 | `docker compose up -d`                                     | Dùng được                                      |
 | `npm install`                                              | Dùng được                                      |
-| `npm run db:migrate -w backend`                            | Script có; chưa có schema                      |
-| `npm run dev -w backend` / `npm run dev:worker -w backend` | Script có; chưa có `src/`                      |
-| `npm run lint` / `npm run typecheck` / `npm test`          | Script có; chưa có config ESLint/tsconfig/test |
-| `npm run dev -w frontend`                                  | Chưa có (Phase 3)                              |
+| `npm run db:migrate -w backend`                            | Dùng được (cần `backend/.env`)                  |
+| `npm run dev -w backend` / `npm run dev:worker -w backend` | Dùng được (cần `backend/.env`)                  |
+| `npm run lint` / `npm run typecheck` / `npm run build`     | Dùng được                                      |
+| `npm test`                                                 | Dùng được (test backend cần docker compose)    |
+| `npm run dev -w frontend`                                  | Dùng được (:5173, proxy `/api` → :5000)        |
 
 Cập nhật bảng này khi script thật sự chạy được.
 

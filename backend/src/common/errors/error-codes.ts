@@ -1,0 +1,31 @@
+/** Mã lỗi theo docs/API.md §1. Thêm mã vào đó trước khi thêm vào đây. */
+export const ErrorCode = {
+  ValidationError: 'VALIDATION_ERROR',
+  InvalidUrl: 'INVALID_URL',
+  DestinationBlocked: 'DESTINATION_BLOCKED',
+  InvalidSlug: 'INVALID_SLUG',
+  SlugReserved: 'SLUG_RESERVED',
+  InvalidRange: 'INVALID_RANGE',
+  Unauthenticated: 'UNAUTHENTICATED',
+  TokenExpired: 'TOKEN_EXPIRED',
+  SessionRevoked: 'SESSION_REVOKED',
+  InvalidCredentials: 'INVALID_CREDENTIALS',
+  Forbidden: 'FORBIDDEN',
+  StepUpRequired: 'STEP_UP_REQUIRED',
+  StepUpInvalid: 'STEP_UP_INVALID',
+  ReauthRequired: 'REAUTH_REQUIRED',
+  CsrfRejected: 'CSRF_REJECTED',
+  AccountSuspended: 'ACCOUNT_SUSPENDED',
+  NotFound: 'NOT_FOUND',
+  EmailTaken: 'EMAIL_TAKEN',
+  SlugTaken: 'SLUG_TAKEN',
+  AccountExistsLinkRequired: 'ACCOUNT_EXISTS_LINK_REQUIRED',
+  OAuthAccountInUse: 'OAUTH_ACCOUNT_IN_USE',
+  CannotUnlinkLastLoginMethod: 'CANNOT_UNLINK_LAST_LOGIN_METHOD',
+  RefreshRace: 'REFRESH_RACE',
+  RateLimited: 'RATE_LIMITED',
+  InternalError: 'INTERNAL_ERROR',
+  ServiceUnavailable: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

@@ -175,6 +175,19 @@ Mỗi quyết định: bối cảnh → quyết định → lý do → phương 
 - Slug không đổi được sau khi tạo.
 - Đăng ký trả `409 EMAIL_TAKEN` (rủi ro dò email được chấp nhận đến khi có xác minh email).
 
+## ADR-047 — Quyết định kỹ thuật khi dựng nền tảng (Phase 3)
+- **Request id** sinh bởi `genReqId` của pino-http (dùng lại `X-Request-Id` hợp lệ từ proxy, nếu không thì UUID), trả về ở header `X-Request-Id` và trong mọi body lỗi. Không có middleware request-id riêng để tránh hai nguồn `req.id`.
+- **Redis client chung** tắt offline queue (`enableOfflineQueue: false`): lệnh thất bại ngay khi mất kết nối thay vì chờ, để áp dụng được bảng Redis failure modes (fallback DB / fail-closed). Hệ quả: vài trăm ms đầu sau khởi động `/health` có thể báo `degraded` cho đến khi kết nối xong. Kết nối BullMQ tách riêng (`maxRetriesPerRequest: null` theo yêu cầu của BullMQ).
+- **`/metrics`** khi đặt `METRICS_TOKEN` mà token sai trả `404` (không lộ sự tồn tại của endpoint); so sánh token bằng `timingSafeEqual`.
+- **Worker** chưa có handler (Phase 6): job lạ bị đánh dấu `UnrecoverableError` → vào failed set, không retry, không mất dấu.
+- **Không dùng CORS middleware**: API cùng origin với app (ADR-024); dev dùng Vite proxy.
+- **Prisma 7 generator `prisma-client`** sinh code vào `backend/src/generated/prisma` (ESM, import `.js`), không commit (đã có trong `.prettierignore`; được sinh lại ở `postinstall`). `prisma.config.ts` chỉ khai báo `datasource` khi có `DATABASE_URL` để `prisma generate` chạy được không cần DB.
+- **Test env**: giá trị cấu hình cho test đặt trong `backend/vitest.config.ts` (fixture local, không phải secret); không tạo file `.env` thật.
+
+## ADR-048 — Pin `jsdom@^29` (override ở root)
+- `jsdom@31` (và `undici@8` đi kèm) yêu cầu Node ≥ 22.22, trong khi môi trường dev hiện tại là Node 22.13 và `engines` của dự án là `>=22`. `vitest` cài `jsdom` như peer ở root nên cần cả `overrides` lẫn devDependency ở root để chỉ có một bản 29.
+- Gỡ pin khi toàn bộ môi trường (dev, CI, production) lên Node ≥ 22.22.
+
 ## Dependency log
 
 | Package | Mục đích | Thay thế đã cân nhắc |
@@ -198,3 +211,10 @@ Mỗi quyết định: bối cảnh → quyết định → lý do → phương 
 | prom-client | Metrics Prometheus | OpenTelemetry (nặng hơn cần thiết cho MVP) |
 | uuid | Sinh UUID v7 cho click event (Node `crypto` chỉ có v4) | Tự viết (dễ sai) |
 | eslint-plugin-import-x | Rule `import-x/no-cycle` kiểm tra quy tắc phụ thuộc module | madge (chạy riêng, không tích hợp lint) |
+| prettier (root) | Format theo `.prettierrc` | — |
+| react, react-dom, react-router | UI + routing (data router, không framework mode) | — (đã chốt trong stack) |
+| @tanstack/react-query, axios | Server state, HTTP client | SWR, fetch thuần |
+| vite, @vitejs/plugin-react, tailwindcss, @tailwindcss/vite | Build + CSS | — (đã chốt trong stack) |
+| @testing-library/react, @testing-library/jest-dom, jsdom@29 | Test component | happy-dom (khác hành vi DOM ở một số API) |
+| eslint-plugin-react-hooks, eslint-plugin-react-refresh | Lint quy tắc hooks / HMR | — |
+| (chưa cài) react-hook-form, recharts, zustand | Đã chốt trong stack, cài khi có màn hình dùng (Phase 4/8) | — |

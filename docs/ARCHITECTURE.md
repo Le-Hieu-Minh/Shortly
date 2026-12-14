@@ -25,17 +25,17 @@ API và worker đều stateless (trạng thái trong Postgres/Redis) → scale n
 
 ## 2. Trách nhiệm các module backend
 
-| Module | Trách nhiệm |
-|---|---|
-| `auth` | Register/login/logout/refresh, Google OIDC, access/refresh token. |
-| `users` | Hồ sơ, đổi mật khẩu, xóa tài khoản. |
-| `sessions` | Liệt kê/thu hồi phiên. |
-| `security` | Step-up authentication. |
-| `links` | CRUD link, slug, URL validation, password, expiration, cache invalidation. |
-| `redirect` | Resolve slug, password gate, phát click event. |
-| `analytics` | Truy vấn tổng hợp, SSE stream, xử lý event (dùng bởi worker). |
-| `qrcodes` | Sinh PNG QR từ short URL. |
-| `admin` | Khóa/mở link, khóa/mở user (chỉ role ADMIN). |
+| Module      | Trách nhiệm                                                                |
+| ----------- | -------------------------------------------------------------------------- |
+| `auth`      | Register/login/logout/refresh, Google OIDC, access/refresh token.          |
+| `users`     | Hồ sơ, đổi mật khẩu, xóa tài khoản.                                        |
+| `sessions`  | Liệt kê/thu hồi phiên.                                                     |
+| `security`  | Step-up authentication.                                                    |
+| `links`     | CRUD link, slug, URL validation, password, expiration, cache invalidation. |
+| `redirect`  | Resolve slug, password gate, phát click event.                             |
+| `analytics` | Truy vấn tổng hợp, SSE stream, xử lý event (dùng bởi worker).              |
+| `qrcodes`   | Sinh PNG QR từ short URL.                                                  |
+| `admin`     | Khóa/mở link, khóa/mở user (chỉ role ADMIN).                               |
 
 Lớp trong module: `routes` (khai báo + middleware) → `controller` (HTTP ↔ service) → `service` (nghiệp vụ) → `repository` (Prisma).
 
@@ -63,24 +63,24 @@ admin                             (gọi links, users, sessions — không modul
 
 ### Logic dùng chung (một nơi duy nhất)
 
-| Logic | Vị trí | Dùng bởi |
-|---|---|---|
-| `computeLinkStatus(link, now)` — ưu tiên `blocked` > `expired` > `disabled` > `active` | `links/link-status.ts` (hàm thuần) | API links, redirect, filter `status` (điều kiện SQL tương ứng sinh từ cùng định nghĩa) |
-| `validateDestinationUrl(url)` | `links/url-policy.ts` | Tạo và sửa link |
-| `normalizeSlug(raw)` | `links/slug.ts` | Tạo link, redirect |
-| Schema dùng chung (`uuidParam`, `pagination`, `cursorPagination`, `analyticsRange`, `email`, `password`) | `common/validation/` | Mọi module |
+| Logic                                                                                                    | Vị trí                             | Dùng bởi                                                                               |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------- |
+| `computeLinkStatus(link, now)` — ưu tiên `blocked` > `expired` > `disabled` > `active`                   | `links/link-status.ts` (hàm thuần) | API links, redirect, filter `status` (điều kiện SQL tương ứng sinh từ cùng định nghĩa) |
+| `validateDestinationUrl(url)`                                                                            | `links/url-policy.ts`              | Tạo và sửa link                                                                        |
+| `normalizeSlug(raw)`                                                                                     | `links/slug.ts`                    | Tạo link, redirect                                                                     |
+| Schema dùng chung (`uuidParam`, `pagination`, `cursorPagination`, `analyticsRange`, `email`, `password`) | `common/validation/`               | Mọi module                                                                             |
 
 ### Transaction bắt buộc
 
-| Nghiệp vụ | Bước trong cùng transaction | Sau commit |
-|---|---|---|
-| Tạo link | insert `slugs` → insert `links` | ghi cache |
-| Sửa / tắt / xóa link, đặt mật khẩu | update `links` (tăng `version`) | ghi đè cache |
-| Xoay refresh token | CAS `used_at` → insert token mới → update `last_used_at` | — |
-| Đổi mật khẩu | update `users` → thu hồi các phiên khác | denylist Redis |
-| Google claim tài khoản chưa xác minh | gắn `oauth_accounts` → xóa `password_hash`, đặt `email_verified_at` → thu hồi mọi phiên → audit | denylist Redis |
-| Đánh dấu xóa tài khoản | đặt `deleted_at` → thu hồi mọi phiên → audit | xóa cache link, enqueue job purge |
-| Ghi lô click (worker) | insert `click_events` → tăng `click_count` | publish SSE |
+| Nghiệp vụ                            | Bước trong cùng transaction                                                                     | Sau commit                        |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------- |
+| Tạo link                             | insert `slugs` → insert `links`                                                                 | ghi cache                         |
+| Sửa / tắt / xóa link, đặt mật khẩu   | update `links` (tăng `version`)                                                                 | ghi đè cache                      |
+| Xoay refresh token                   | CAS `used_at` → insert token mới → update `last_used_at`                                        | —                                 |
+| Đổi mật khẩu                         | update `users` → thu hồi các phiên khác                                                         | denylist Redis                    |
+| Google claim tài khoản chưa xác minh | gắn `oauth_accounts` → xóa `password_hash`, đặt `email_verified_at` → thu hồi mọi phiên → audit | denylist Redis                    |
+| Đánh dấu xóa tài khoản               | đặt `deleted_at` → thu hồi mọi phiên → audit                                                    | xóa cache link, enqueue job purge |
+| Ghi lô click (worker)                | insert `click_events` → tăng `click_count`                                                      | publish SSE                       |
 
 Cache Redis và queue **chỉ** được cập nhật sau khi transaction commit.
 
@@ -145,17 +145,17 @@ Payload trong queue chứa IP thô trong thời gian ngắn (tới khi worker x�
 
 Redis gánh nhiều vai trò; hành vi khi Redis không khả dụng được định nghĩa rõ cho từng vai trò:
 
-| Vai trò | Khi Redis lỗi | Lý do |
-|---|---|---|
-| Cache link (redirect) | Đọc DB trực tiếp | Redirect là chức năng cốt lõi. |
-| Queue click event | Fallback ghi DB (enrich nhẹ) | Không mất dữ liệu âm thầm. |
-| Rate limit redirect | Fail-open | Không chặn visitor thật. |
-| Rate limit login / register / gate / step-up | Fail-closed (503) | Không mở cửa cho brute force. |
-| Rate limit API chung | Fail-open + log | Đã có xác thực. |
-| Denylist session bị thu hồi | Fail-closed về DB (`Session.revokedAt`) | Không bỏ qua thu hồi. |
-| Step-up `jti` one-time | Fail-closed (503) | Không cho replay. |
-| Password gate lockout | Fail-closed (503) | Không cho brute force mật khẩu link. |
-| Pub/Sub SSE | Không có realtime; frontend tự chuyển polling | Chỉ ảnh hưởng trải nghiệm. |
+| Vai trò                                      | Khi Redis lỗi                                 | Lý do                                |
+| -------------------------------------------- | --------------------------------------------- | ------------------------------------ |
+| Cache link (redirect)                        | Đọc DB trực tiếp                              | Redirect là chức năng cốt lõi.       |
+| Queue click event                            | Fallback ghi DB (enrich nhẹ)                  | Không mất dữ liệu âm thầm.           |
+| Rate limit redirect                          | Fail-open                                     | Không chặn visitor thật.             |
+| Rate limit login / register / gate / step-up | Fail-closed (503)                             | Không mở cửa cho brute force.        |
+| Rate limit API chung                         | Fail-open + log                               | Đã có xác thực.                      |
+| Denylist session bị thu hồi                  | Fail-closed về DB (`Session.revokedAt`)       | Không bỏ qua thu hồi.                |
+| Step-up `jti` one-time                       | Fail-closed (503)                             | Không cho replay.                    |
+| Password gate lockout                        | Fail-closed (503)                             | Không cho brute force mật khẩu link. |
+| Pub/Sub SSE                                  | Không có realtime; frontend tự chuyển polling | Chỉ ảnh hưởng trải nghiệm.           |
 
 Health check `/health` báo `redis: down` → trạng thái `degraded` (HTTP 200 nếu DB ok, để load balancer không rút toàn bộ instance), `/health/ready` trả 503.
 
@@ -172,10 +172,10 @@ Health check `/health` báo `redis: down` → trạng thái `degraded` (HTTP 200
 
 ## 8. Topology domain (production)
 
-| Domain | Phục vụ |
-|---|---|
-| `app.<domain>` | Frontend static (Nginx) + `/api/*` proxy sang API → **cùng origin**, không cần CORS, cookie refresh là first-party `SameSite=Strict`. |
-| `<short-domain>` | Chỉ `/:slug`, `/:slug/verify-password`; mọi path khác 404. |
+| Domain           | Phục vụ                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `app.<domain>`   | Frontend static (Nginx) + `/api/*` proxy sang API → **cùng origin**, không cần CORS, cookie refresh là first-party `SameSite=Strict`. |
+| `<short-domain>` | Chỉ `/:slug`, `/:slug/verify-password`; mọi path khác 404.                                                                            |
 
 Dev: frontend Vite `:5173` proxy `/api` sang `:5000` (cùng origin như production); short link dùng `http://localhost:5000/<slug>`.
 

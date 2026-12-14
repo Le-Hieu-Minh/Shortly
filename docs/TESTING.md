@@ -1,6 +1,6 @@
 # Testing
 
-> Trạng thái: **chưa có test nào** (code chưa được triển khai). Cột "Trạng thái" trong ma trận được cập nhật bằng kết quả chạy thật.
+> Trạng thái: có test nền tảng của Phase 3 (env, error handler, health, wiring). Các case trong ma trận thuộc Phase 4+ nên vẫn "Chưa có". Cột "Trạng thái" được cập nhật bằng kết quả chạy thật.
 
 ## 1. Chiến lược
 
@@ -19,9 +19,9 @@ Nguyên tắc (chi tiết trong `.claude/rules/quality/testing.md`): không mock
 | Lệnh | Mục đích | Trạng thái |
 |---|---|---|
 | `docker compose up -d` | Khởi động postgres, postgres-test, redis | Có |
-| `npm run test -w backend` | Toàn bộ test backend | Script có, chưa có test |
-| `npm run test:unit -w backend` | Chỉ unit | Script có, chưa có test |
-| `npm run test -w frontend` | Test frontend | Chưa có (frontend chưa khởi tạo) |
+| `npm run test -w backend` | Toàn bộ test backend | Có (cần DB test đã migrate: xem README) |
+| `npm run test:unit -w backend` | Chỉ unit | Có |
+| `npm run test -w frontend` | Test frontend (jsdom) | Có |
 | `npm test` (gốc) | Mọi workspace | Có |
 | `k6 run perf/redirect.js` | Benchmark redirect | Chưa có (Phase 9) |
 
@@ -54,7 +54,7 @@ Nguyên tắc (chi tiết trong `.claude/rules/quality/testing.md`): không mock
 | T-Q1 | Analytics | `[from, to)` ở biên ngày với `tz=Asia/Ho_Chi_Minh`; bucket trống = 0; `from >= to` → 400; khoảng quá dài → 400 | Integration | P1 | Chưa có |
 | T-Q2 | Analytics | Breakdown `limit` + `otherClicks` cộng đúng `totalClicks`; top-links một truy vấn (không N+1) | Integration | P1 | Chưa có |
 | T-AD1 | Admin | User thường gọi `/admin/*` → 403; khóa link → 451; khóa user → mọi phiên bị thu hồi | Integration | P1 | Chưa có |
-| T-C1 | Common | `:id` không phải UUID → 404; production không trả stack; lỗi có `requestId` | Integration | P1 | Chưa có |
+| T-C1 | Common | `:id` không phải UUID → 404; production không trả stack; lỗi có `requestId` | Integration | P1 | Một phần: lỗi 500 ẩn chi tiết, mọi lỗi có `requestId`, field lạ → 400 (`tests/unit/error-handler.test.ts`). `:id` → 404 chờ `uuidParam` (Phase 4/5) |
 | T-QR1 | QR | Giải mã PNG ra đúng short URL; `size` ngoài khoảng → 400 | Unit | P2 | Chưa có |
 | T-P1 | Performance | Redirect p95 < 100ms (cache hit) | k6 | P2 | Chưa có |
 | T-P2 | Performance | API analytics p95 < 500ms với 10M click | k6 + EXPLAIN | P2 | Chưa có |
@@ -71,8 +71,10 @@ Nguyên tắc (chi tiết trong `.claude/rules/quality/testing.md`): không mock
 
 | Ngày | Lệnh | Kết quả |
 |---|---|---|
-| — | — | Chưa chạy (chưa có test) |
+| 2026-12-07 | `npm test` (gốc) | Backend 4 file / 22 test pass (gồm integration với postgres-test + Redis thật, Redis down → `degraded`/503); frontend 1 file / 1 test pass |
+| 2026-12-07 | `npm run lint`, `npm run typecheck`, `npm run build` (gốc) | Pass |
 
 ## 6. Hạn chế đã biết
 - Google OIDC chỉ test được với OIDC provider giả lập cho đến khi có Client ID/Secret thật.
 - GeoIP chỉ test được nhánh "không có dữ liệu" khi chưa có file `.mmdb`.
+- Graceful shutdown (SIGTERM/SIGINT) chưa kiểm chứng tự động: trên Windows, Git Bash không gửi được tín hiệu tới tiến trình Node. Kiểm tra trên Linux/CI hoặc container (Phase 10).

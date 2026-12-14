@@ -1,9 +1,9 @@
 # Project Status
 
-_Cập nhật: 2026-12-02_
+_Cập nhật: 2026-12-14_
 
 ## Current Phase
-Phase 3 — Project Foundation
+Phase 4 — Authentication (chưa bắt đầu)
 
 ## Completed
 - [x] Phase 0 — Audit: `d:\Short_Link` rỗng, chưa có git → dự án mới. Công cụ: Node 22.13, npm 10.9, Docker 29 + Compose v5.
@@ -18,17 +18,28 @@ Phase 3 — Project Foundation
 
 - [x] Tái cấu trúc hệ thống hướng dẫn Claude Code (2026-12-03): `CLAUDE.md` thành file điều phối (108 dòng); 18 rule trong `.claude/rules/` (3 luôn tải, 15 theo paths); 8 skill trong `.claude/skills/`; tạo `docs/TESTING.md`, `docs/DEPLOYMENT.md`; bảng rate limit chỉ còn ở `SECURITY.md` §8. Kiểm tra bằng script: frontmatter hợp lệ, tham chiếu tồn tại, không trùng dòng, không có secret. **Chưa kiểm chứng** việc Claude Code nạp rules/skills trong phiên mới.
 
+- [x] Phase 3 — Foundation (đóng 2026-12-14). Lint/typecheck/build/test pass.
+  - [x] Root npm workspace, `.gitignore`, `.prettierrc`, Prettier cài ở root
+  - [x] `docker-compose.yml` (postgres :5432, postgres-test :5433, redis :6379)
+  - [x] Dependencies backend (+ `prom-client`, `uuid`, `eslint-plugin-import-x` theo dependency log)
+  - [x] Prisma: `backend/prisma.config.ts`, `backend/prisma/schema.prisma` (8 bảng, 6 enum theo ERD), migration `20261207153628_init` kèm 11 CHECK viết tay (đủ danh sách trong ERD) (`-- manual:`). Đã apply lên DB dev (5432) và DB test (5433); đã thử insert vi phạm `slugs_format_chk`, `users_email_lowercase_chk` → bị chặn.
+  - [x] Backend skeleton: `config/env.ts` (Zod, khớp DEPLOYMENT §2), logger pino có redact, `AppError` + bảng mã lỗi, error handler, `validate` middleware, pino-http + request id, helmet, body 100kb, Prisma client (adapter-pg), Redis, BullMQ queue + worker (chưa có handler), `/health`, `/health/ready`, `/metrics`, Swagger `/api/docs` (+ `/api/docs.json`), graceful shutdown
+  - [x] ESLint (strictTypeChecked + `import-x/no-cycle` + cấm `process.env` ngoài `config/env`, cấm `$queryRawUnsafe`), tsconfig, Vitest config
+  - [x] Frontend skeleton: Vite 8 + React 19 + TS, Tailwind 4, React Router (data router), TanStack Query, Axios instance; trang Home + 404
+  - [x] `.env.example`, `README.md`
+  - [x] Lệnh đã chạy (2026-12-07, ở gốc): `npm run lint` pass · `npm run typecheck` pass · `npm run build` pass · `npm test` pass (backend 22/22, frontend 1/1). Smoke test `node dist/server.js` + `dist/worker.js`: `/health` 200 ok, `/health/ready` 200, `/api/docs/` 200, path lạ 404 đúng format, `/metrics` có histogram; `tsx src/server.ts` chạy được; thiếu/sai secret → dừng, chỉ in tên biến.
+  - [x] `/database-review` migration init (2026-12-14): không có CRITICAL/HIGH. Để lại:
+    - MEDIUM: chính sách xóa + index dọn dẹp `refresh_tokens` (xóa khi `expires_at < now()`) → chốt ở Phase 4 trước khi code refresh.
+    - MEDIUM: cursor `/analytics/events` theo `(occurred_at, id)` → Phase 6, cập nhật ADR-043.
+    - MEDIUM: BRIN `click_events.occurred_at` kém dần khi retention bắt đầu xóa → theo dõi ở Phase 9, cân nhắc partition.
+    - LOW (chờ người dùng duyệt): 4 chỉnh sửa nội dung ERD (retention refresh token, điều kiện partition, câu `ON UPDATE`, email bị giữ khi chờ purge); thêm quy tắc `NOT VALID` + `VALIDATE` vào rule database-migrations.
+  - [x] `/project-code-review` khung dự án (2026-12-14): không có CRITICAL/HIGH; người dùng chọn commit nguyên trạng. Để lại:
+    - MEDIUM: `/health` trả `status: "ok"` kèm 503 khi DB down nhưng Redis up (`health.routes.ts:20`) → sửa thành `unavailable` + test + API.md §3, trước Phase 10.
+    - LOW: env chỉ kiểm tra 2/5 secret khác nhau; error handler chưa xử lý `res.headersSent` (cần trước SSE Phase 6); pool `pg` chưa có `connectionTimeoutMillis`; gỡ dependency `cors` không dùng; thiếu test nhánh `METRICS_TOKEN`; `/metrics` chưa bị loại khỏi log request.
+    - Integration test không chạy lại trong lần review này (Docker tắt); lần chạy gần nhất 2026-12-07 pass 22/22.
+
 ## In Progress
-- [ ] Phase 3 — Foundation _(tạm dừng theo yêu cầu: chưa viết code cho đến khi người dùng xác nhận)_
-  - [x] Root npm workspace, `.gitignore`, `.prettierrc`
-  - [x] `docker-compose.yml` (postgres :5432, postgres-test :5433, redis :6379) — containers đã chạy
-  - [x] Cài dependencies backend (Express 5, Prisma 7.10.1 + adapter-pg, Zod 4, BullMQ, ioredis, argon2, jose, openid-client, pino, helmet, rate limit, ua-parser-js@1, isbot, maxmind, qrcode, zod-to-openapi, Vitest, TS 6.0)
-  - [ ] Prisma config + schema + migration đầu tiên
-  - [ ] Backend skeleton: env validation, logger, AppError + error handler, validate middleware, Redis, BullMQ, `/health`, Swagger, graceful shutdown
-  - [ ] ESLint, tsconfig, Vitest config
-  - [ ] Frontend skeleton (Vite React TS, Tailwind, Router, TanStack Query, Axios)
-  - [ ] `.env.example`, README
-  - [ ] Chạy lint / typecheck / build / test
+- (không có)
 
 ## Pending
 - [ ] Phase 4 — Authentication
@@ -41,8 +52,11 @@ Phase 3 — Project Foundation
 - [ ] Phase 11 — Final Review
 
 ## Known Issues
+- Graceful shutdown chưa kiểm chứng: trên Windows, Git Bash không gửi được SIGINT/SIGTERM tới Node (tiến trình smoke test phải dừng bằng `Stop-Process`). Kiểm tra lại trên Linux/container ở Phase 10.
+- `jsdom` pin `^29` vì bản 31 yêu cầu Node ≥ 22.22, máy dev đang là Node 22.13.1 (ADR-048).
+- npm 10 lỗi `Cannot read properties of null (reading 'location')` khi `npm install -w <workspace> <pkg>`. Cách vòng: sửa `package.json` của workspace rồi chạy `npm install` ở gốc.
+- Docker Desktop cài ở `%LOCALAPPDATA%ProgramsDockerDesktop`; `docker` không có trong PATH của Git Bash (thêm `.../DockerDesktop/resources/bin` khi cần).
 - `npm audit`: 3 lỗ hổng mức high (ReDoS trong package `effect`), đến từ CLI `prisma` thông qua `@prisma/config`. Package này chỉ dùng lúc phát triển và không có trong runtime. Chưa áp dụng `audit fix --force` vì lệnh đó hạ Prisma xuống 6.x (thay đổi breaking). Sẽ theo dõi bản vá của Prisma.
-- Root `prettier` chưa cài xong: `postinstall` (`prisma generate`) lỗi vì chưa có schema. Cài lại sau khi tạo schema.
 - npm tag `latest` của `prisma` đang trỏ vào 8.0.0-rc → phải pin bản 7.10.1.
 - Paths của rule domain/backend đang ở mức `backend/**` vì `backend/src` chưa tồn tại → thu hẹp theo module sau Phase 3.
 
@@ -55,4 +69,7 @@ Xem `docs/DECISIONS.md`.
 - VPS, domain, Cloudflare (Phase 10).
 
 ## Next Actions
-- Chờ người dùng xác nhận để bắt đầu code Phase 3, bắt đầu từ `prisma.config.ts` + `schema.prisma` theo `docs/ERD.md` (bản sau review), migration đầu tiên kèm CHECK constraints viết tay.
+1. Người dùng: `cp .env.example backend/.env` và điền 5 secret để chạy `npm run dev -w backend` (Claude không tạo `.env` thật).
+2. Bắt đầu Phase 4 — Authentication: chốt chính sách retention `refresh_tokens` trước khi code refresh.
+3. Khi tạo `backend/src/modules/auth`, thu hẹp `paths` của rule domain/backend theo `backend/src/modules/<module>`.
+4. Xử lý dần các phát hiện còn để lại của hai lần review (mục Phase 3 ở trên).
