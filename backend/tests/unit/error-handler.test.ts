@@ -45,6 +45,16 @@ describe('validate + errorHandler', () => {
     });
   });
 
+  it.each(['not-a-uuid', '123', '0193a8f2-7c1e-7d3a-9b2f-1a2b3c4d5e6'])(
+    'returns 404 NOT_FOUND (not 400) when :id is not a UUID (%s)',
+    async (id) => {
+      const res = await request(buildApp()).post(`/items/${id}`).send({ title: 'Hello' });
+      expect(res.status).toBe(404);
+      expect(res.body.error).toMatchObject({ code: 'NOT_FOUND', message: 'Resource not found' });
+      expect(res.body.error.details).toBeUndefined();
+    },
+  );
+
   it('returns 400 VALIDATION_ERROR with details and requestId for unknown fields', async () => {
     const res = await request(buildApp())
       .post(`/items/${itemId}`)

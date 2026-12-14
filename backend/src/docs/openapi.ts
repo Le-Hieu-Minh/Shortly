@@ -10,6 +10,13 @@ extendZodWithOpenApi(z);
 /** Mọi route đăng ký schema request/response vào đây (rule backend/api-design). */
 export const openApiRegistry = new OpenAPIRegistry();
 
+/** Endpoint có `security: [{ [bearerAuth.name]: [] }]` yêu cầu access token (docs/API.md §1). */
+export const bearerAuth = openApiRegistry.registerComponent('securitySchemes', 'bearerAuth', {
+  type: 'http',
+  scheme: 'bearer',
+  bearerFormat: 'JWT',
+});
+
 const dependencyStatus = z.enum(['up', 'down']);
 const healthResponse = z
   .object({

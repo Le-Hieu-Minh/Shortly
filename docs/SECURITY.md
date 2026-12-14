@@ -18,7 +18,7 @@
 
 ## 2. Authentication
 
-- **Password**: Argon2id (`argon2` package, mặc định m=19MiB, t=2, p=1 theo khuyến nghị OWASP). Độ dài 8–128.
+- **Password**: Argon2id (`@node-rs/argon2`, ADR-050; mặc định m=19MiB, t=2, p=1 theo khuyến nghị OWASP). Độ dài 8–128.
 - **Login lỗi**: luôn trả `INVALID_CREDENTIALS` (không tiết lộ email tồn tại); với email không tồn tại vẫn chạy verify giả để cân bằng thời gian.
 - **Access token**: JWT HS256 (`JWT_ACCESS_SECRET` ≥ 32 ký tự), 15 phút, claims `sub`, `sid`, `iat`, `exp`. Kiểm tra `sid` chưa bị thu hồi qua Redis.
 - **Refresh token**: 32 byte ngẫu nhiên (base64url). DB lưu SHA-256. Cookie `rt`: `HttpOnly; Secure (prod); SameSite=Strict; Path=/api/v1/auth; Max-Age=30 ngày`.
@@ -52,7 +52,8 @@ Nếu Redis lỗi khi kiểm tra → **fail-closed về DB**: đọc `Session.re
 ## 3. CSRF & CORS
 
 - API chính dùng Bearer token → không bị CSRF.
-- Endpoint dùng cookie (`/auth/refresh`, `/auth/logout`, OAuth callback): `SameSite=Strict`/`Lax` + `Origin` phải khớp `FRONTEND_URL` + header `X-Requested-With: XMLHttpRequest`.
+- Endpoint gọi bằng XHR có dùng cookie (`/auth/refresh`, `/auth/logout`): cookie `SameSite=Strict` + `Origin` **bắt buộc có** và khớp `FRONTEND_URL` + header `X-Requested-With: XMLHttpRequest` (middleware `requireCsrfHeaders`).
+- OAuth callback là điều hướng toàn trang từ Google nên không thể có hai header trên: được bảo vệ bằng `state` trong cookie `oauth_tx` ký HMAC (`SameSite=Lax`), xem §4.
 - Password gate form: `SameSite=Lax` cookie, kiểm tra `Origin`/`Referer` cùng short domain.
 - CORS: chỉ cho phép `FRONTEND_URL`, `credentials: true`.
 

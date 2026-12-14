@@ -188,6 +188,21 @@ Mỗi quyết định: bối cảnh → quyết định → lý do → phương 
 - `jsdom@31` (và `undici@8` đi kèm) yêu cầu Node ≥ 22.22, trong khi môi trường dev hiện tại là Node 22.13 và `engines` của dự án là `>=22`. `vitest` cài `jsdom` như peer ở root nên cần cả `overrides` lẫn devDependency ở root để chỉ có một bản 29.
 - Gỡ pin khi toàn bộ môi trường (dev, CI, production) lên Node ≥ 22.22.
 
+## ADR-049 — Hạ tầng xác thực dùng chung (Phase 4, công việc 1)
+- **`:id` sai định dạng → 404 ở mọi route**: `validate({ params })` trả `404 NOT_FOUND` khi params không hợp lệ (mọi path param của API là UUID). Body/query sai vẫn là `400 VALIDATION_ERROR`.
+- **Vị trí code**: token, Argon2id, denylist phiên nằm ở `common/security/` vì middleware trong `common/` cần chúng và `common` không được import module nghiệp vụ. Module `sessions` (công việc 3) gọi `markSessionRevoked` sau khi commit.
+- **Ghi denylist thất bại không rollback thu hồi**: `markSessionRevoked` trả `false` + log khi Redis lỗi. Thu hồi trong DB vẫn chặn refresh; access token còn hạn (≤ 15 phút) chưa bị chặn ngay. Kiểm tra denylist khi Redis lỗi thì fail-closed về DB (ARCHITECTURE §6).
+- **Step-up one-time**: `jti` bị tiêu thụ ngay khi qua `requireStepUp`, kể cả khi handler phía sau lỗi (người dùng xin token mới). Token bị từ chối vì sai user/phiên/scope thì **không** bị tiêu thụ, để kẻ khác không đốt được token của nạn nhân.
+- **Rate limit**: `express-rate-limit` + `rate-limit-redis`, bọc store để lỗi Redis thành `503` (fail-closed) thay vì 500; fail-open dùng `passOnStoreError`. Script Lua nạp lại ở lần gọi đầu nếu Redis chưa sẵn sàng lúc khởi động. Key IP dùng `ipKeyGenerator` (gom IPv6 theo /56). `POST /auth/refresh` fail-open: refresh token 256 bit không brute force được, Redis lỗi không được đăng xuất mọi người.
+- **CSRF**: thiếu `Origin` bị từ chối (không dùng `Referer` thay thế).
+- **Thay thế đã cân nhắc**: middleware rate limit tự viết bằng `INCR`/`PEXPIRE` (thêm code phải tự kiểm thử, thư viện đã có trong stack).
+
+## ADR-050 — Đổi `argon2` sang `@node-rs/argon2`
+- **Bối cảnh**: `argon2@0.45.2` (và `0.45.3`, cùng binary) segfault ngay khi `require` trên máy dev Windows 11 / Node 22.13.1 (`0xC0000005`, prebuild `win32-x64`). Máy không có Visual Studio C++ Build Tools để build từ source.
+- **Quyết định**: dùng `@node-rs/argon2@^2.2.2` (Rust + napi-rs, MIT, có prebuild cho Windows/Linux/macOS). Cùng thuật toán Argon2id và cùng tham số (m=19456, t=2, p=1); hash lưu dạng PHC chuẩn nên tương thích qua lại giữa hai thư viện. Chưa có dữ liệu thật nên không cần migrate hash.
+- **Lưu ý code**: enum `Algorithm` là `const enum` (không dùng được với `verbatimModuleSyntax`) → không truyền `algorithm`, dựa vào mặc định Argon2id; test khẳng định tiền tố `$argon2id$v=19$m=19456,t=2,p=1$`.
+- **Thay thế đã cân nhắc**: cài Build Tools rồi build `argon2` từ source (bắt mọi máy dev cài vài GB); `hash-wasm` (WASM thuần, chậm hơn native, tăng độ trễ login).
+
 ## Dependency log
 
 | Package | Mục đích | Thay thế đã cân nhắc |
@@ -197,7 +212,7 @@ Mỗi quyết định: bối cảnh → quyết định → lý do → phương 
 | zod | Validation | Joi, Yup |
 | ioredis | Redis client (BullMQ yêu cầu) | node-redis |
 | bullmq | Queue | pg-boss |
-| argon2 | Hash password | bcrypt (yếu hơn với GPU) |
+| @node-rs/argon2 | Hash password Argon2id (thay `argon2` từ 2026-12-14, ADR-050) | bcrypt (yếu hơn với GPU); `argon2` (prebuild Windows crash); `hash-wasm` (chậm hơn) |
 | jose | JWT | jsonwebtoken (không ESM-first) |
 | openid-client | Google OIDC | passport-google-oauth20 (không kiểm tra nonce/PKCE đầy đủ) |
 | pino, pino-http | Logging | winston |

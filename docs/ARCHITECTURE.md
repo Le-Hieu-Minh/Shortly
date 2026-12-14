@@ -87,7 +87,7 @@ Cache Redis và queue **chỉ** được cập nhật sau khi transaction commit
 ### Xử lý lỗi Prisma
 Repository chuyển lỗi Prisma thành `AppError` (P2002 unique → 409 theo ngữ cảnh, P2025 không tìm thấy → 404, P2003 FK → 409/400). Controller không bao giờ thấy lỗi Prisma.
 
-`common/`: errors (`AppError`), middleware (auth, validate, error handler, rate limit, CSRF origin check), utils.
+`common/`: errors (`AppError`), middleware (`requireAuth`, `requireStepUp`, `validate`, error handler, rate limit, CSRF origin check), security (access/step-up token, Argon2id, opaque token + SHA-256, denylist phiên), validation (schema dùng chung).
 `infrastructure/`: database (Prisma client), redis, queue (BullMQ), geoip, user-agent, logger.
 
 ## 3. Request flow (API có xác thực)

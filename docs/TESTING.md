@@ -42,11 +42,11 @@ Nguyên tắc (chi tiết trong `.claude/rules/quality/testing.md`): không mock
 | T-R4 | Redirect | Gate: sai mật khẩu không redirect, không click; > 5 lần → 429; đúng → cookie + 303; đổi mật khẩu → cookie cũ mất hiệu lực | Integration | P0 | Chưa có |
 | T-R5 | Redirect | Redis down → redirect vẫn 302 (đọc DB), click đi đường fallback | Integration | P1 | Chưa có |
 | T-A1 | Auth | Refresh token dùng lại > 10s → phiên bị thu hồi; ≤ 10s → 409, phiên còn | Integration | P0 | Chưa có |
-| T-A2 | Auth | Access token hết hạn → `TOKEN_EXPIRED`; phiên bị thu hồi → `SESSION_REVOKED` ngay | Integration | P0 | Chưa có |
+| T-A2 | Auth | Access token hết hạn → `TOKEN_EXPIRED`; phiên bị thu hồi → `SESSION_REVOKED` ngay | Integration | P0 | Một phần: mức middleware (`require-auth.test.ts`, `auth-redis-down.test.ts`). Chờ endpoint logout/thu hồi phiên (công việc 2–3) |
 | T-A3 | Auth | Login sai → `INVALID_CREDENTIALS` giống nhau với email có/không tồn tại; vượt limit → 429 | Integration | P1 | Chưa có |
-| T-A4 | Auth | Endpoint cookie thiếu `Origin`/`X-Requested-With` → 403 `CSRF_REJECTED` | Integration | P1 | Chưa có |
+| T-A4 | Auth | Endpoint cookie thiếu `Origin`/`X-Requested-With` → 403 `CSRF_REJECTED` | Integration | P1 | Một phần: mức middleware (`csrf.test.ts`). Chờ gắn vào `/auth/refresh`, `/auth/logout` (công việc 2) |
 | T-A5 | Auth | Google: state/nonce sai → từ chối; `email_verified=false` → từ chối; claim tài khoản chưa xác minh (AC12); trùng tài khoản đã xác minh → `ACCOUNT_EXISTS_LINK_REQUIRED` | Unit (giả lập OIDC) | P1 | Chưa có |
-| T-S1 | Security | Step-up token dùng 2 lần → lần 2 bị từ chối; sai scope → 403; user không mật khẩu, phiên cũ → `REAUTH_REQUIRED` | Integration | P1 | Chưa có |
+| T-S1 | Security | Step-up token dùng 2 lần → lần 2 bị từ chối; sai scope → 403; user không mật khẩu, phiên cũ → `REAUTH_REQUIRED` | Integration | P1 | Một phần: dùng 2 lần, sai scope/phiên/user, hết hạn, Redis lỗi → 503 (`require-step-up.test.ts`). `REAUTH_REQUIRED` chờ `/security/step-up` (công việc 3) |
 | T-U1 | Users | Đổi mật khẩu thu hồi các phiên khác; sai `currentPassword` → 401 | Integration | P1 | Chưa có |
 | T-U2 | Users | Xóa tài khoản → 202, đăng nhập và redirect bị chặn ngay; job purge xóa dữ liệu, `slugs` còn | Integration | P1 | Chưa có |
 | T-W1 | Analytics | Worker xử lý cùng event 2 lần → 1 dòng, `click_count` +1 | Integration | P0 | Chưa có |
@@ -54,7 +54,7 @@ Nguyên tắc (chi tiết trong `.claude/rules/quality/testing.md`): không mock
 | T-Q1 | Analytics | `[from, to)` ở biên ngày với `tz=Asia/Ho_Chi_Minh`; bucket trống = 0; `from >= to` → 400; khoảng quá dài → 400 | Integration | P1 | Chưa có |
 | T-Q2 | Analytics | Breakdown `limit` + `otherClicks` cộng đúng `totalClicks`; top-links một truy vấn (không N+1) | Integration | P1 | Chưa có |
 | T-AD1 | Admin | User thường gọi `/admin/*` → 403; khóa link → 451; khóa user → mọi phiên bị thu hồi | Integration | P1 | Chưa có |
-| T-C1 | Common | `:id` không phải UUID → 404; production không trả stack; lỗi có `requestId` | Integration | P1 | Một phần: lỗi 500 ẩn chi tiết, mọi lỗi có `requestId`, field lạ → 400 (`tests/unit/error-handler.test.ts`). `:id` → 404 chờ `uuidParam` (Phase 4/5) |
+| T-C1 | Common | `:id` không phải UUID → 404; production không trả stack; lỗi có `requestId` | Integration | P1 | Có: lỗi 500 ẩn chi tiết, mọi lỗi có `requestId`, field lạ → 400, `:id` không phải UUID → 404 (`tests/unit/error-handler.test.ts`) |
 | T-QR1 | QR | Giải mã PNG ra đúng short URL; `size` ngoài khoảng → 400 | Unit | P2 | Chưa có |
 | T-P1 | Performance | Redirect p95 < 100ms (cache hit) | k6 | P2 | Chưa có |
 | T-P2 | Performance | API analytics p95 < 500ms với 10M click | k6 + EXPLAIN | P2 | Chưa có |
@@ -73,6 +73,10 @@ Nguyên tắc (chi tiết trong `.claude/rules/quality/testing.md`): không mock
 |---|---|---|
 | 2026-12-07 | `npm test` (gốc) | Backend 4 file / 22 test pass (gồm integration với postgres-test + Redis thật, Redis down → `degraded`/503); frontend 1 file / 1 test pass |
 | 2026-12-07 | `npm run lint`, `npm run typecheck`, `npm run build` (gốc) | Pass |
+| 2026-12-14 | `vitest run --exclude tests/unit/security/password.test.ts` (backend, nhánh `feature/auth-infra`) | 13 file / 95 test pass |
+| 2026-12-14 | `vitest run tests/unit` (backend) | **Lỗi**: `tests/unit/security/password.test.ts` làm worker crash (exit `0xC0000005`): native module `argon2@0.45.2` segfault ngay khi `require` trên Windows / Node 22.13.1 (xem Known Issues trong `PROJECT_STATUS.md`) |
+| 2026-12-14 | `npm run lint`, `npm run typecheck` (gốc) | Pass |
+| 2026-12-14 | `vitest run` (backend, sau khi đổi sang `@node-rs/argon2`) | 14 file / 100 test pass; `npm run build -w backend` pass |
 
 ## 6. Hạn chế đã biết
 - Google OIDC chỉ test được với OIDC provider giả lập cho đến khi có Client ID/Secret thật.

@@ -1,5 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { z } from 'zod';
+import { AppError } from '../errors/app-error.js';
+import { ErrorCode } from '../errors/error-codes.js';
 
 interface RequestSchemas {
   body?: z.ZodType;
@@ -9,11 +11,16 @@ interface RequestSchemas {
 
 /**
  * Validate rồi thay body/query/params bằng giá trị đã parse.
- * ZodError được ném ra và error handler chuyển thành 400 VALIDATION_ERROR.
+ * - params sai (ví dụ `:id` không phải UUID) → `404 NOT_FOUND`: path không trỏ tới resource nào.
+ * - body/query sai → ZodError, error handler chuyển thành `400 VALIDATION_ERROR`.
  */
 export function validate(schemas: RequestSchemas): RequestHandler {
   return (req, _res, next) => {
-    if (schemas.params) req.params = schemas.params.parse(req.params) as typeof req.params;
+    if (schemas.params) {
+      const result = schemas.params.safeParse(req.params);
+      if (!result.success) throw new AppError(ErrorCode.NotFound, 404, 'Resource not found');
+      req.params = result.data as typeof req.params;
+    }
     if (schemas.body) req.body = schemas.body.parse(req.body);
     if (schemas.query) {
       // Express 5 khai báo req.query là getter nên phải ghi đè trên chính instance.

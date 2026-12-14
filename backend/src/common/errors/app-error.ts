@@ -13,8 +13,10 @@ export class AppError extends Error {
     readonly status: number,
     message: string,
     readonly details?: ErrorDetail[],
+    /** `cause` giữ lỗi gốc để log; không bao giờ được trả về client. */
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = 'AppError';
   }
 }

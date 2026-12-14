@@ -3,7 +3,7 @@
 _Cập nhật: 2026-12-14_
 
 ## Current Phase
-Phase 4 — Authentication (chưa bắt đầu)
+Phase 4 — Authentication (nhánh `feature/phase-4-auth`; mỗi công việc một nhánh con + PR, review xong mới làm việc tiếp theo)
 
 ## Completed
 - [x] Phase 0 — Audit: `d:\Short_Link` rỗng, chưa có git → dự án mới. Công cụ: Node 22.13, npm 10.9, Docker 29 + Compose v5.
@@ -39,7 +39,16 @@ Phase 4 — Authentication (chưa bắt đầu)
     - Integration test không chạy lại trong lần review này (Docker tắt); lần chạy gần nhất 2026-12-07 pass 22/22.
 
 ## In Progress
-- (không có)
+- [ ] Phase 4 — Công việc 1: hạ tầng xác thực dùng chung (nhánh `feature/auth-infra`). Code + test xong, **chờ người dùng review PR**.
+  - [x] `requireAuth` (JWT HS256 `sub`/`sid`; `UNAUTHENTICATED` / `TOKEN_EXPIRED` / `SESSION_REVOKED`; denylist Redis, Redis lỗi → kiểm tra DB) + `getAuth(req)`
+  - [x] `requireStepUp(scope)` (`X-Step-Up-Token`, JWT 5 phút, `jti` one-time `SET NX`, Redis lỗi → 503)
+  - [x] `requireCsrfHeaders` (`Origin` = `FRONTEND_URL` + `X-Requested-With`)
+  - [x] `createRateLimiter` + bảng `rateLimitPolicies` của Phase 4 (Redis store, fail-open/fail-closed, 429 + `Retry-After`)
+  - [x] `uuidParam` + `validate` trả 404 khi params sai
+  - [x] Opaque token 32 byte + SHA-256; `parseUserAgent` (browser/OS/device chuẩn hóa)
+  - [x] Argon2id (`common/security/password.ts`) bằng `@node-rs/argon2` (thay `argon2` bị crash trên Windows, ADR-050)
+  - [x] Test: 100 test pass (unit + integration với PostgreSQL/Redis thật); lint, typecheck, build pass
+- [ ] Phase 4 — Công việc 2–5: mật khẩu & phiên (register/login/refresh/logout) → sessions + step-up → users → Google OAuth
 
 ## Pending
 - [ ] Phase 4 — Authentication
@@ -58,6 +67,7 @@ Phase 4 — Authentication (chưa bắt đầu)
 - Docker Desktop cài ở `%LOCALAPPDATA%ProgramsDockerDesktop`; `docker` không có trong PATH của Git Bash (thêm `.../DockerDesktop/resources/bin` khi cần).
 - `npm audit`: 3 lỗ hổng mức high (ReDoS trong package `effect`), đến từ CLI `prisma` thông qua `@prisma/config`. Package này chỉ dùng lúc phát triển và không có trong runtime. Chưa áp dụng `audit fix --force` vì lệnh đó hạ Prisma xuống 6.x (thay đổi breaking). Sẽ theo dõi bản vá của Prisma.
 - npm tag `latest` của `prisma` đang trỏ vào 8.0.0-rc → phải pin bản 7.10.1.
+- DB test (5433) chạy trên `tmpfs`: mỗi lần container khởi động lại phải chạy lại `db:deploy` cho DB test (README).
 - Paths của rule domain/backend đang ở mức `backend/**` vì `backend/src` chưa tồn tại → thu hẹp theo module sau Phase 3.
 
 ## Technical Decisions
